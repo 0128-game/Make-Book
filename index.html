@@ -3,26 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>A6からA4面付けPDF作成ツール</title>
+    <title>A6からA4面付けカスタムツール（複数回読み込み対応）</title>
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <style>
         body { font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 20px; line-height: 1.6; color: #333; }
-        h2 { border-bottom: 2px solid #007bff; padding-bottom: 10px; color: #007bff; }
+        h2 { border-bottom: 2px solid #0056b3; padding-bottom: 10px; color: #0056b3; }
         h3 { margin-top: 25px; color: #495057; }
-        .box { border: 3px dashed #007bff; padding: 30px; text-align: center; background: #f0f7ff; cursor: pointer; border-radius: 8px; transition: background 0.2s; }
-        .box:hover { background: #e1f0ff; }
-        .btn { background: #007bff; color: white; padding: 12px 25px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 15px; font-weight: bold; width: 100%; }
+        .box { border: 3px dashed #0056b3; padding: 25px; text-align: center; background: #f4f8fa; cursor: pointer; border-radius: 8px; transition: background 0.2s; }
+        .box:hover { background: #e8f1f5; }
+        .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+        .btn { background: #0056b3; color: white; padding: 12px 25px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; flex: 1; }
         .btn:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-reset { background: #dc3545; max-width: 150px; } /* リセットボタン */
         
-        /* 製本手順のレイアウト */
-        .guide-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px; }
+        .main-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px; margin-top: 30px; }
         .info { background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #dee2e6; }
         
-        /* A4面付けの視覚イメージ */
-        .preview-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; background: #ced4da; padding: 4px; width: 100%; max-width: 280px; height: 380px; margin: 10px auto; border-radius: 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .preview-cell { background: white; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: bold; font-size: 14px; position: relative; }
-        .preview-cell span { font-size: 11px; color: #6c757d; font-weight: normal; margin-top: 4px; }
-        .cell-p1 { border-top-right-radius: 2px; background: #fff3cd; color: #856404; } /* 表紙を目立たせる */
+        /* 編集・プレビュー用のA4グリッド */
+        .preview-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; background: #ced4da; padding: 8px; width: 100%; max-width: 340px; height: 440px; margin: 10px auto; border-radius: 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .preview-cell { background: white; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 10px; border-radius: 4px; border: 2px solid transparent; }
+        .cell-label { font-size: 12px; color: #6c757d; margin-bottom: 5px; font-weight: bold; }
+        select { width: 100%; padding: 6px; border-radius: 4px; border: 1px solid #ced4da; font-size: 13px; background-color: #fff; }
         
         ol { padding-left: 20px; margin-bottom: 0; }
         ol li { margin-bottom: 12px; }
@@ -31,39 +32,65 @@
 </head>
 <body>
 
-    <h2>📄 A6 → A4 製本用PDF変換ツール</h2>
-    <p>A6サイズのPDFファイル（4つ、または1つのファイル内の4ページ分）を読み込み、A4用紙1枚に印刷してそのまま本にできる配置（面付け）に並べ替えて出力します。</p>
+    <h2>📄 A6 → A4 自由面付けPDF作成ツール</h2>
+    <p>PDFファイルを何回かに分けて追加で読み込めます。読み込んだページは下の選択肢にどんどん追加されていきます。</p>
 
     <div class="box" onclick="document.getElementById('file-input').click()">
-        <p style="font-size: 18px; font-weight: bold; margin: 0 0 10px 0;">ここにPDFファイルをドロップするか、クリックして選択</p>
-        <p style="color: #6c757d; margin: 0;">（※4ページ分が必要です）</p>
+        <p style="font-size: 16px; font-weight: bold; margin: 0 0 5px 0;">クリックしてPDFファイルを追加読み込み（何回でも追加可能）</p>
         <input type="file" id="file-input" accept="application/pdf" multiple style="display:none">
-        <div id="file-list" style="margin-top: 15px; color: #28a745; font-weight: bold;"></div>
+        <div id="file-list" style="margin-top: 10px; color: #0056b3; font-weight: bold; font-size: 14px;">選択されたページ数: 0 ページ</div>
     </div>
 
-    <button id="process-btn" class="btn" disabled>印刷用A4 PDFを生成してダウンロード</button>
+    <div class="btn-group">
+        <button id="process-btn" class="btn" disabled>この配置でA4 PDFを生成</button>
+        <button id="reset-btn" class="btn btn-reset">クリア（初期化）</button>
+    </div>
 
-    <div class="guide-container">
+    <div class="main-layout">
         
-        <div class="info" style="text-align: center;">
-            <h3>📐 出力されるA4の配置イメージ</h3>
-            <p style="font-size: 13px; color: #6c757d;">自動で以下の順序に配置されて出力されます</p>
+        <div class="info">
+            <h3 style="margin-top:0; text-align:center;">📐 A4用紙の配置カスタム</h3>
+            <p style="font-size: 13px; color: #6c757d; text-align:center;">各エリアに配置したいページを選択してください。</p>
+            
             <div class="preview-grid">
-                <div class="preview-cell">第4ページ<span>(左上)</span></div>
-                <div class="preview-cell cell-p1">第1ページ<span>【表紙】(右上)</span></div>
-                <div class="preview-cell">第2ページ<span>(左下)</span></div>
-                <div class="preview-cell">第3ページ<span>(右下)</span></div>
+                <div class="preview-cell">
+                    <div class="cell-label">左上 エリア</div>
+                    <select id="select-lt"><option value="blank">📄 白紙</option></select>
+                </div>
+                <div class="preview-cell">
+                    <div class="cell-label">右上 エリア</div>
+                    <select id="select-rt"><option value="blank">📄 白紙</option></select>
+                </div>
+                <div class="preview-cell">
+                    <div class="cell-label">左下 エリア</div>
+                    <select id="select-lb"><option value="blank">📄 白紙</option></select>
+                </div>
+                <div class="preview-cell">
+                    <div class="cell-label">右下 エリア</div>
+                    <select id="select-rb"><option value="blank">📄 白紙</option></select>
+                </div>
             </div>
-            <p style="font-size: 12px; color: #dc3545; margin-top: 10px;">※すべて文字が読める正しい向き（上向き）で配置されます。</p>
         </div>
 
         <div class="info">
-            <h3>✂️ 簡単な製本手順（4つ折り本）</h3>
-            <ol>
-                <li><strong>等倍で印刷する：</strong><br>出力されたA4のPDFを、印刷設定で倍率を「実際のサイズ（100%）」にして片面印刷します。</li>
-                <li><strong>横に半分に折る：</strong><br>長い辺を半分にするように、上下を合わせて折ります。<br><span style="font-size: 13px; color: #6c757d;">（表紙と4ページが外側、2と3ページが内側になります）</span></li>
-                <li><strong>縦に半分に折る：</strong><br>さらに左右を半分に折ります。このとき、右上にあった<span class="highlight">「第1ページ（表紙）」が一番前</span>にくるように折ってください。</li>
-                <li><strong>袋を切る（仕上げ）：</strong><br>折ると、上部（または下部）が繋がっていてページがめくれない状態（袋状）になっています。ここを<span class="highlight">カッターなどで切り離す</span>と、1→2→3→4と綺麗にめくれるミニ冊子が完成します！</li>
+            <h3 style="margin-top:0;">✂️ 折り本の作り方（参考）</h3>
+            <p style="font-size: 13px; color: #6c757d;">一般的な「4つ折り本」にする場合の標準的な配置と手順です。</p>
+            
+            <p style="font-size: 14px; font-weight: bold; margin-bottom: 5px;">【おすすめの中綴じ配置】</p>
+            <ul style="font-size: 13px; padding-left: 20px; margin-top: 0;">
+                <li><strong>左上:</strong> 第4ページ（または白紙）</li>
+                <li><strong>右上:</strong> 第1ページ（表紙）</li>
+                <li><strong>左下:</strong> 第2ページ</li>
+                <li><strong>右下:</strong> 第3ページ</li>
+            </ul>
+
+            <hr style="border: 0; border-top: 1px solid #dee2e6; margin: 15px 0;">
+
+            <ol style="font-size: 14px;">
+                <li><strong>100%のサイズで片面印刷する：</strong><br>出力されたA4 PDFを「実際のサイズ」で印刷します。</li>
+                <li><strong>横に半分に折る：</strong><br>長い辺を半分にするように、上下を合わせて折ります。</li>
+                <li><strong>縦に半分に折る：</strong><br><span class="highlight">「表紙」にしたいページが一番前</span>にくるように、左右を半分に折ります。</li>
+                <li><strong>上部を切り離す：</strong><br>袋状になって繋がっている上部を<span class="highlight">カッターで切り離す</span>と、本のようにめくれるようになります。</li>
             </ol>
         </div>
 
@@ -72,75 +99,169 @@
     <script>
         const fileInput = document.getElementById('file-input');
         const processBtn = document.getElementById('process-btn');
+        const resetBtn = document.getElementById('reset-btn');
         const fileList = document.getElementById('file-list');
-        let selectedFiles = [];
+        
+        const selects = {
+            lt: document.getElementById('select-lt'),
+            rt: document.getElementById('select-rt'),
+            lb: document.getElementById('select-lb'),
+            rb: document.getElementById('select-rb')
+        };
 
-        fileInput.addEventListener('change', (e) => {
-            selectedFiles = Array.from(e.target.files);
-            if (selectedFiles.length > 0) {
-                fileList.innerHTML = `選択されました： ${selectedFiles.length}個のファイル`;
+        // 読み込んだ全ページを「保持し続ける」ための配列
+        let loadedPages = [];
+
+        fileInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            fileList.innerHTML = "ファイルを追加解析中...";
+
+            try {
+                // 現在の通算ページ数からスタート
+                let pageCounter = loadedPages.length + 1;
+
+                for (const file of files) {
+                    const fileBytes = await file.arrayBuffer();
+                    const srcDoc = await PDFLib.PDFDocument.load(fileBytes);
+                    const pageCount = srcDoc.getPageCount();
+                    
+                    for (let i = 0; i < pageCount; i++) {
+                        loadedPages.push({
+                            id: loadedPages.length, // 配列の一意なID
+                            label: `[No.${pageCounter}] ${file.name} (P.${i + 1})`,
+                            fileBytes: fileBytes,
+                            pageIndex: i
+                        });
+                        pageCounter++;
+                    }
+                }
+
+                fileList.innerHTML = `現在、合計 ${loadedPages.length} ページ分が読み込まれています。`;
+                
+                // 選択肢（セレクトボックス）を更新
+                updateSelectBoxes();
                 processBtn.disabled = false;
-            } else {
-                fileList.innerHTML = '';
+
+            } catch (error) {
+                console.error(error);
+                alert("PDFの読み込みに失敗しました。");
+                fileList.innerHTML = `エラーが発生しました。現在 ${loadedPages.length} ページ読み込み済み`;
+            } finally {
+                // 同じファイルを連続で選択してもイベントが走るように値をクリア
+                fileInput.value = '';
+            }
+        });
+
+        // 読み込んだページ一覧をセレクトボックスに反映させる（選択状態は維持）
+        function updateSelectBoxes() {
+            Object.keys(selects).forEach(key => {
+                const select = selects[key];
+                const savedValue = select.value; // 現在選ばれている値を退避
+
+                // 初期化（白紙オプションだけ残す）
+                select.innerHTML = '<option value="blank">📄 白紙 (Blank)</option>';
+                
+                // 全ページを追加
+                loadedPages.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.innerText = p.label;
+                    select.appendChild(opt);
+                });
+
+                // 値の再セット
+                if (savedValue && select.querySelector(`option[value="${savedValue}"]`)) {
+                    // 以前選んでいた項目が残っていればそれをそのまま選ぶ
+                    select.value = savedValue;
+                } else {
+                    // 初回読み込み時などで自動割り当てを行う（4ページ以上揃ったタイミングなど）
+                    if (loadedPages.length >= 4) {
+                        if (key === 'lt') select.value = 3; // 左上 = 通算4ページ目
+                        if (key === 'rt') select.value = 0; // 右上 = 通算1ページ目
+                        if (key === 'lb') select.value = 1; // 左下 = 通算2ページ目
+                        if (key === 'rb') select.value = 2; // 右下 = 通算3ページ目
+                    } else {
+                        select.value = 'blank';
+                    }
+                }
+            });
+        }
+
+        // リセットボタンの処理
+        resetBtn.addEventListener('click', () => {
+            if (confirm('読み込んだデータをすべてクリアしますか？')) {
+                loadedPages = [];
+                fileList.innerHTML = "選択されたページ数: 0 ページ";
+                Object.values(selects).forEach(select => {
+                    select.innerHTML = '<option value="blank">📄 白紙 (Blank)</option>';
+                    select.value = 'blank';
+                });
                 processBtn.disabled = true;
             }
         });
 
+        // PDF生成処理
         processBtn.addEventListener('click', async () => {
             try {
                 processBtn.disabled = true;
-                processBtn.innerText = 'PDFを作成しています...';
+                processBtn.innerText = 'PDFを出力中...';
 
-                const pdfDoc = await PDFLib.PDFDocument.create();
-                const page = pdfDoc.addPage(PDFLib.PageSizes.A4);
+                const outDoc = await PDFLib.PDFDocument.create();
+                const page = outDoc.addPage(PDFLib.PageSizes.A4);
                 const { width, height } = page.getSize();
 
                 const a6Width = width / 2;
                 const a6Height = height / 2;
 
-                let allPages = [];
+                const layoutConfig = {
+                    lt: selects.lt.value,
+                    rt: selects.rt.value,
+                    lb: selects.lb.value,
+                    rb: selects.rb.value
+                };
 
-                for (const file of selectedFiles) {
-                    const fileBytes = await file.arrayBuffer();
-                    const srcDoc = await PDFLib.PDFDocument.load(fileBytes);
-                    const copiedPages = await pdfDoc.copyPages(srcDoc, srcDoc.getPageIndices());
-                    allPages.push(...copiedPages);
+                const positions = [
+                    { key: 'lb', x: 0, y: 0 },         
+                    { key: 'rb', x: a6Width, y: 0 },   
+                    { key: 'lt', x: 0, y: a6Height },  
+                    { key: 'rt', x: a6Width, y: a6Height } 
+                ];
+
+                for (const pos of positions) {
+                    const val = layoutConfig[pos.key];
+                    
+                    if (val === 'blank') continue;
+
+                    const pageData = loadedPages.find(p => p.id == val);
+                    if (pageData) {
+                        const srcDoc = await PDFLib.PDFDocument.load(pageData.fileBytes);
+                        const [copiedPage] = await outDoc.copyPages(srcDoc, [pageData.pageIndex]);
+                        const embeddedPage = await outDoc.embedPage(copiedPage);
+                        
+                        page.drawPage(embeddedPage, {
+                            x: pos.x,
+                            y: pos.y,
+                            width: a6Width,
+                            height: a6Height
+                        });
+                    }
                 }
 
-                if (allPages.length < 4) {
-                    alert('エラー：合計で4ページ分以上のPDFを選択してください。');
-                    return;
-                }
-
-                const p1 = allPages[0];
-                const p2 = allPages[1];
-                const p3 = allPages[2];
-                const p4 = allPages[3];
-
-                const emb1 = await pdfDoc.embedPage(p1);
-                const emb2 = await pdfDoc.embedPage(p2);
-                const emb3 = await pdfDoc.embedPage(p3);
-                const emb4 = await pdfDoc.embedPage(p4);
-
-                // PDF座標系（左下が 0, 0）に合わせて配置
-                page.drawPage(emb2, { x: 0, y: 0, width: a6Width, height: a6Height });
-                page.drawPage(emb3, { x: a6Width, y: 0, width: a6Width, height: a6Height });
-                page.drawPage(emb4, { x: 0, y: a6Height, width: a6Width, height: a6Height });
-                page.drawPage(emb1, { x: a6Width, y: a6Height, width: a6Width, height: a6Height });
-
-                const pdfBytes = await pdfDoc.save();
+                const pdfBytes = await outDoc.save();
                 const blob = new Blob([pdfBytes], { type: 'application/pdf' });
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(blob);
-                link.download = 'seihon_a4_print.pdf';
+                link.download = 'custom_imposed_a4.pdf';
                 link.click();
 
             } catch (error) {
                 console.error(error);
-                alert('PDFの処理中にエラーが発生しました。ファイルが破損していないか確認してください。');
+                alert('PDFの生成中にエラーが発生しました。');
             } finally {
                 processBtn.disabled = false;
-                processBtn.innerText = '印刷用A4 PDFを生成してダウンロード';
+                processBtn.innerText = 'この配置でA4 PDFを生成';
             }
         });
     </script>
